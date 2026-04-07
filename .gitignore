@@ -1,0 +1,29 @@
+# ── Secrets ──────────────────────────────────────
+.env
+
+# ── Interview prep (personal, not for public repo) ──
+INTERVIEW_PREP.md
+
+# ── Python ───────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# ── Virtual environment (uv creates .venv) ────────
+.venv/
+
+# ── Runtime artifacts ─────────────────────────────
+uploads/
+faiss_index/
+*.faiss
+
+# ── OS & editor ───────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.egg-info/
+dist/
+build/
