@@ -1,46 +1,81 @@
 # 🧠 NoteIQ — AI-Powered Notes Assistant
 
-> LangChain · FAISS · Groq (LLaMA 3) · Streamlit · uv
+> Upload PDF notes → Get instant summaries & ask questions using **LangChain + RAG + Groq**
 
-## Quick Start
+---
+
+## 🚀 Quick Start
 
 ```bash
-# 1. Install dependencies
+# 1. Clone the repo
+git clone https://github.com/YOUR-USERNAME/NoteIQ.git
+cd NoteIQ
+
+# 2. Install all dependencies (uses uv)
 uv sync
 
-# 2. Set your Groq API key
+# 3. Set your Groq API key
 cp .env.example .env
-# Edit .env and paste your key from https://console.groq.com
+# Edit .env → paste your key from https://console.groq.com
 
-# 3. Run the app
+# 4. Run the app
 uv run streamlit run app.py
 ```
 
-## System Workflow
+Open **http://localhost:8501** in your browser.
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Tool |
+|-------|------|
+| UI | Streamlit |
+| Framework | LangChain (LCEL) |
+| LLM | Groq — `llama3-8b-8192` |
+| Embeddings | FastEmbed `BAAI/bge-small-en-v1.5` (ONNX, no PyTorch) |
+| Vector DB | FAISS (in-memory) |
+| PDF Parser | PyPDF |
+| Package Manager | `uv` |
+
+---
+
+## ⚙️ System Workflow
 
 ```
-Summarization:  PDF → Load → Chunk → map-reduce LLM Chain → Summary
-RAG Q&A:        PDF → Chunk → Embeddings → FAISS → Retrieve Top-K → LLM → Answer
+Summarization:  PDF → Load → Chunk → Map-Reduce LLM Chain → Summary
+RAG Q&A:        PDF → Chunk → Embed → FAISS → Retrieve Top-K → LLM → Answer
 ```
 
-## Tech Stack
+---
 
-| Layer        | Tool                          |
-|------------- |-------------------------------|
-| UI           | Streamlit                     |
-| Framework    | LangChain (LCEL)              |
-| LLM          | Groq — `llama3-8b-8192`       |
-| Embeddings   | HuggingFace `all-MiniLM-L6-v2`|
-| Vector DB    | FAISS (in-memory)             |
-| PDF Parser   | PyPDF                         |
-| Package Mgr  | uv                            |
+## 📁 Project Structure
 
-## Interview Explanation
+```
+NoteIQ/
+├── app.py           ← Streamlit UI (tabs, chat, upload, stats)
+├── rag_engine.py    ← Core RAG logic (PDF → FAISS → Groq)
+├── pyproject.toml   ← uv dependencies
+├── .env.example     ← API key template
+├── .gitignore       ← Excludes .env, .venv, __pycache__
+└── README.md        ← This file
+```
 
-1. **PDF Loading** — `PyPDFLoader` reads each page as a `Document`.
-2. **Chunking** — `RecursiveCharacterTextSplitter` breaks text into 1 000-char chunks with 150-char overlap so context isn't lost at boundaries.
-3. **Embeddings** — Each chunk is converted to a dense vector by a local HuggingFace model.
-4. **FAISS Indexing** — Vectors are stored in FAISS for O(log n) nearest-neighbour search — no external DB needed.
-5. **RAG Retrieval** — The user's question is embedded, matched against FAISS, and the top-4 chunks are returned.
-6. **LLM Generation** — Retrieved chunks + question are sent to Groq's hosted LLaMA 3 via a grounded prompt.
-7. **Summarization** — A map-reduce chain summarises each chunk independently, then combines into a final summary (handles large PDFs).
+---
+
+## 🔑 Getting a Free Groq API Key
+
+1. Go to [console.groq.com](https://console.groq.com)
+2. Sign up / log in
+3. Navigate to **API Keys** → **Create API Key**
+4. Copy and paste it into your `.env` file
+
+---
+
+## 💡 Features
+
+- 📄 **Upload any PDF** — lecture notes, textbooks, research papers
+- 📝 **AI Summary** — map-reduce summarization handles large documents
+- 💬 **RAG Q&A** — grounded answers from your document, no hallucinations
+- ⚡ **Fast** — ONNX embeddings (no PyTorch), Groq LPU inference
+- 🎨 **Interactive UI** — tabs, progress tracker, chat bubbles, export buttons

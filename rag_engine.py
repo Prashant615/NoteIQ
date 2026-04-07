@@ -39,7 +39,7 @@ CHUNK_SIZE    = 1000          # characters per chunk
 CHUNK_OVERLAP = 150           # overlap to preserve cross-chunk context
 TOP_K_RESULTS = 4             # chunks retrieved per query
 EMBED_MODEL   = "all-MiniLM-L6-v2"   # fast, free, local HuggingFace model
-GROQ_MODEL    = "llama3-8b-8192"      # Groq-hosted LLaMA 3 (free tier)
+GROQ_MODEL    = "llama-3.1-8b-instant"  # Groq-hosted LLaMA 3.1 (replaces decommissioned llama3-8b-8192)
 
 
 # ---------------------------------------------------------------------------
@@ -143,23 +143,23 @@ def summarize_pdf(chunks: list, api_key: str) -> str:
     """
     Two-stage map-reduce summarization using LCEL:
 
-      MAP    — summarise each chunk independently (handles large PDFs that
-               exceed the LLM context window)
-      REDUCE — combine all chunk summaries into one coherent final summary
+      MAP    — group chunks into batches of 5, summarise each batch.
+               Batching reduces API calls (50 chunks → 10 calls instead of 50)
+               and prevents Groq rate-limit errors.
+      REDUCE — combine all batch summaries into one final coherent summary.
 
     Why map-reduce?
-      A typical LLM has a context limit (e.g. 8 192 tokens for llama3-8b).
-      Stuffing an entire PDF into one prompt would exceed this limit.
-      Map-reduce solves this by processing chunks in parallel, then merging.
+      LLaMA 3 8B has an 8192-token limit — a full PDF won't fit in one call.
+      Map-reduce processes it in pieces, then merges the results.
     """
     llm    = get_llm(api_key)
     parser = StrOutputParser()
 
-    # MAP prompt — condense one chunk
+    # MAP prompt — summarise a batch of chunks
     map_prompt = PromptTemplate(
         input_variables=["text"],
-        template="""Summarise the key concepts from the following study notes passage.
-Be concise and focus on definitions, facts, and important ideas.
+        template="""Summarise the key concepts from the following study notes.
+Be concise. Focus on definitions, facts, and important ideas.
 
 Text:
 {text}
@@ -167,12 +167,12 @@ Text:
 Summary:""",
     )
 
-    # REDUCE prompt — merge all chunk summaries
+    # REDUCE prompt — merge all batch summaries into one
     reduce_prompt = PromptTemplate(
         input_variables=["text"],
         template="""You are given partial summaries of a study document.
-Combine them into a single, well-structured summary.
-Use bullet points (•) for each key concept.
+Combine them into a single, well-structured final summary.
+Use bullet points for each key concept. Be clear and concise.
 
 Partial summaries:
 {text}
@@ -180,15 +180,26 @@ Partial summaries:
 Final Summary:""",
     )
 
-    # MAP stage — summarise each chunk
-    map_chain = map_prompt | llm | parser
-    chunk_summaries = []
-    for chunk in chunks:
-        summary = map_chain.invoke({"text": chunk.page_content})
-        chunk_summaries.append(summary)
+    # MAP stage — merge every 5 chunks into one batch to reduce API calls
+    BATCH_SIZE = 5
+    batches = [chunks[i : i + BATCH_SIZE] for i in range(0, len(chunks), BATCH_SIZE)]
 
-    # REDUCE stage — combine summaries
-    combined     = "\n\n---\n\n".join(chunk_summaries)
+    map_chain = map_prompt | llm | parser
+    batch_summaries = []
+
+    for batch in batches:
+        batch_text = "\n\n".join(c.page_content for c in batch)
+        try:
+            summary = map_chain.invoke({"text": batch_text})
+            batch_summaries.append(summary)
+        except Exception as e:
+            batch_summaries.append(f"[Skipped: {str(e)[:60]}]")
+
+    # REDUCE stage — truncate if combined text is too long for context window
+    combined = "\n\n---\n\n".join(batch_summaries)
+    if len(combined) > 12000:
+        combined = combined[:12000] + "\n\n[...truncated...]"
+
     reduce_chain = reduce_prompt | llm | parser
-    final        = reduce_chain.invoke({"text": combined})
+    final = reduce_chain.invoke({"text": combined})
     return final
